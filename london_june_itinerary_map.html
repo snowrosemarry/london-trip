@@ -1,0 +1,1172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>6月英国行程交互地图</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --ink: #172033;
+      --muted: #637083;
+      --line: #d9e2ec;
+      --paper: #ffffff;
+      --wash: #f5f7fb;
+      --blue: #2166d1;
+      --teal: #0f8b8d;
+      --amber: #b76e00;
+      --red: #b3261e;
+      --green: #217a48;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: var(--wash);
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(380px, 42vw) 1fr;
+    }
+
+    aside {
+      background: var(--paper);
+      border-right: 1px solid var(--line);
+      overflow: auto;
+      height: 100vh;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      background: rgba(255, 255, 255, 0.96);
+      border-bottom: 1px solid var(--line);
+      padding: 22px 24px 16px;
+      backdrop-filter: blur(8px);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      line-height: 1.22;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .day-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    button.active {
+      border-color: var(--blue);
+      background: #eaf2ff;
+      color: #123f8c;
+      font-weight: 700;
+    }
+
+    .edit-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .edit-tools button {
+      background: #f8fafc;
+    }
+
+    .edit-tools button.primary {
+      border-color: var(--blue);
+      color: #123f8c;
+      font-weight: 700;
+    }
+
+    .edit-tools button.danger {
+      color: var(--red);
+      border-color: #f1b4af;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfcff;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      background: #fff;
+      min-height: 62px;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    .metric span {
+      display: block;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .panel {
+      padding: 18px 24px 28px;
+    }
+
+    .day-title {
+      margin: 0 0 12px;
+      font-size: 18px;
+    }
+
+    .timeline {
+      display: grid;
+      gap: 10px;
+    }
+
+    .item {
+      display: grid;
+      grid-template-columns: 78px 1fr;
+      gap: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 12px;
+    }
+
+    .item.editing {
+      grid-template-columns: 1fr;
+      border-color: #b8cff5;
+      background: #fbfdff;
+    }
+
+    .edit-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .edit-grid label {
+      display: grid;
+      gap: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .edit-grid label.wide {
+      grid-column: 1 / -1;
+    }
+
+    .edit-grid input,
+    .edit-grid textarea,
+    .edit-grid select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 8px;
+      font: inherit;
+      font-size: 13px;
+      color: var(--ink);
+      background: #fff;
+    }
+
+    .edit-grid textarea {
+      min-height: 70px;
+      resize: vertical;
+    }
+
+    .item-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .item-actions .delete {
+      color: var(--red);
+      border-color: #f1b4af;
+    }
+
+    .time {
+      font-weight: 800;
+      color: #0f376f;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .item h3 {
+      margin: 0 0 5px;
+      font-size: 15px;
+      line-height: 1.35;
+    }
+
+    .item p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 12px;
+      background: #eef3f8;
+      color: #425466;
+    }
+
+    .tag.todo {
+      background: #fff2df;
+      color: var(--amber);
+      border: 1px solid #ffd79d;
+    }
+
+    .tag.risk {
+      background: #fdebea;
+      color: var(--red);
+      border: 1px solid #f4b7b2;
+    }
+
+    .tag.done {
+      background: #eaf7ef;
+      color: var(--green);
+      border: 1px solid #b9e3c8;
+    }
+
+    .open-items {
+      margin-top: 18px;
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+    }
+
+    .open-items h2 {
+      margin: 0 0 10px;
+      font-size: 16px;
+    }
+
+    .open-items ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 13px;
+    }
+
+    main {
+      height: 100vh;
+      position: sticky;
+      top: 0;
+    }
+
+    #map {
+      height: 100%;
+      width: 100%;
+      background: #dce7f1;
+    }
+
+    .legend {
+      position: absolute;
+      right: 16px;
+      bottom: 18px;
+      z-index: 401;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.12);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: -1px;
+    }
+
+    .leaflet-popup-content {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.45;
+    }
+
+    .popup-title {
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .popup-meta {
+      color: #607086;
+      font-size: 12px;
+    }
+
+    @media (max-width: 900px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        height: auto;
+        max-height: none;
+      }
+
+      main {
+        position: relative;
+        height: 62vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <header>
+        <h1>6月英国行程交互地图</h1>
+        <p class="subtitle">按日期查看路线、时间点、交通衔接；开启编辑后可新增、修改或删除模块，改动会保存在本机浏览器。</p>
+        <div id="dayTabs" class="day-tabs" aria-label="日期切换"></div>
+        <div class="edit-tools" aria-label="编辑工具">
+          <button id="editToggle" class="primary" type="button">开启编辑</button>
+          <button id="addStop" type="button">新增模块</button>
+          <button id="exportJson" type="button">导出备份</button>
+          <button id="resetData" class="danger" type="button">恢复初始</button>
+        </div>
+      </header>
+
+      <section class="summary">
+        <div class="metric"><strong id="metricStops">0</strong><span>当天地点</span></div>
+        <div class="metric"><strong id="metricTodos">0</strong><span>待补充</span></div>
+        <div class="metric"><strong id="metricRisks">0</strong><span>注意点</span></div>
+      </section>
+
+      <section class="panel">
+        <h2 id="dayTitle" class="day-title"></h2>
+        <div id="timeline" class="timeline"></div>
+        <div class="open-items">
+          <h2>待补充清单</h2>
+          <ul id="openItems"></ul>
+        </div>
+      </section>
+    </aside>
+
+    <main>
+      <div id="map"></div>
+      <div class="legend">
+        <div><span class="dot" style="background:#2166d1"></span>伦敦/机场</div>
+        <div><span class="dot" style="background:#0f8b8d"></span>景点/购物</div>
+        <div><span class="dot" style="background:#b76e00"></span>待补充交通或餐饮</div>
+        <div><span class="dot" style="background:#217a48"></span>Keele / 爱丁堡</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const seedDays = [
+      {
+        id: "jun7",
+        label: "6.7 伦敦",
+        title: "6月7日 周日 · 下午去伦敦",
+        color: "#2166d1",
+        center: [51.5074, -0.1278],
+        zoom: 11,
+        stops: [
+          {
+            time: "下午",
+            title: "火车前往伦敦",
+            place: "伦敦",
+            coords: [51.5074, -0.1278],
+            transport: "火车票时间待定；待补出发站、到达站和车次",
+            status: ["todo"],
+            notes: "这一天主要用于提前到伦敦，准备6月8日接机。"
+          },
+          {
+            time: "晚上",
+            title: "晚餐",
+            place: "伦敦",
+            coords: [51.5074, -0.1278],
+            transport: "待补：餐厅",
+            status: ["todo"]
+          },
+          {
+            time: "晚上",
+            title: "住宿",
+            place: "待定酒店",
+            coords: [51.4774, -0.1492],
+            transport: "6月7日晚酒店已定；待补酒店名称/地址",
+            status: ["done", "todo"]
+          }
+        ],
+        open: [
+          "6月7日酒店名称/地址",
+          "6月7日晚餐餐厅",
+          "6月7日下午火车票时间、出发站和到达站"
+        ]
+      },
+      {
+        id: "jun8",
+        label: "6.8 接机+温莎",
+        title: "6月8日 周一 · Gatwick接机、Pestana寄存行李、温莎城堡",
+        color: "#2166d1",
+        center: [51.463, -0.45],
+        zoom: 9,
+        stops: [
+          {
+            time: "06:30",
+            title: "领导抵达 Gatwick Airport",
+            place: "LGW Gatwick Airport",
+            coords: [51.1537, -0.1821],
+            transport: "预留入境和取行李约60-90分钟",
+            status: ["done"]
+          },
+          {
+            time: "07:30-09:20",
+            title: "接机去酒店",
+            place: "Pestana Chelsea Bridge Hotel & SPA",
+            coords: [51.4774, -0.1492],
+            transport: "LGW → Pestana，7座商务车已预约；06:30落地后司机约07:20就位，免费等待至08:50",
+            status: ["done"],
+            notes: "目的地：Pestana Chelsea Bridge Hotel & SPA，354 Queenstown Road。"
+          },
+          {
+            time: "09:20-11:15",
+            title: "寄存行李、短暂休整",
+            place: "Pestana / Battersea",
+            coords: [51.4798, -0.1457],
+            transport: "Pestana 16:00入住，11:00前退房；上午按寄存行李处理",
+            status: ["todo", "risk"]
+          },
+          {
+            time: "11:45-12:45",
+            title: "去温莎城堡",
+            place: "Windsor Castle",
+            coords: [51.4839, -0.6044],
+            transport: "Pestana → Windsor Castle，包车/打车约1小时",
+            status: ["done"]
+          },
+          {
+            time: "13:00-16:00",
+            title: "温莎城堡参观",
+            place: "Windsor Castle",
+            coords: [51.4839, -0.6044],
+            transport: "已预约13:00入场，成人票4份，含多语音导览",
+            status: ["done"],
+            notes: "凭电子凭证入场；取票/入园地址 Windsor SL4 1NJ。"
+          },
+          {
+            time: "16:00-17:00",
+            title: "返回伦敦",
+            place: "London / Battersea",
+            coords: [51.482, -0.144],
+            transport: "Windsor → Pestana，16:25上车，约17:30左右回到酒店附近",
+            status: ["done", "risk"],
+            notes: "已看到回程用车选择；若晚餐订太早会有时间压力。"
+          },
+          {
+            time: "晚上",
+            title: "晚餐：Wright Brothers 或 Fiume",
+            place: "Battersea Power Station",
+            coords: [51.4827, -0.1449],
+            transport: "待补：最终餐厅、分店、订位时间",
+            status: ["todo"]
+          }
+        ],
+        open: [
+          "接机车辆价格和订单号是否需要写入总费用表",
+          "Wright Brothers 或 Fiume 的最终选择与订位时间",
+          "温莎回伦敦后是否先回酒店入住再去餐厅"
+        ]
+      },
+      {
+        id: "jun9",
+        label: "6.9 伦敦市区",
+        title: "6月9日 周二 · 地铁出行、游轮+伦敦眼、大英博物馆",
+        color: "#0f8b8d",
+        center: [51.504, -0.123],
+        zoom: 12,
+        stops: [
+          {
+            time: "早上",
+            title: "酒店自助早餐",
+            place: "Pestana Chelsea Bridge Hotel & SPA",
+            coords: [51.4774, -0.1492],
+            transport: "已定",
+            status: ["done"]
+          },
+          {
+            time: "09:15-10:15",
+            title: "前往 London Eye Pier",
+            place: "London Eye Pier",
+            coords: [51.5033, -0.1195],
+            transport: "地铁/公共交通为主；从酒店需先到地铁站再换乘",
+            status: ["todo", "risk"],
+            notes: "如果买 London Eye 官方游轮套票，上船点通常在 London Eye Pier，不是酒店附近码头。"
+          },
+          {
+            time: "10:00-10:40",
+            title: "泰晤士河游轮",
+            place: "London Eye Pier",
+            coords: [51.5033, -0.1195],
+            transport: "已预约10:00游船",
+            status: ["done"]
+          },
+          {
+            time: "11:00-11:30",
+            title: "伦敦眼",
+            place: "London Eye",
+            coords: [51.5033, -0.1196],
+            transport: "已预约11:00伦敦眼；建议提前到达排队",
+            status: ["done"]
+          },
+          {
+            time: "11:45-12:45",
+            title: "白金汉宫拍照看看",
+            place: "Buckingham Palace",
+            coords: [51.5014, -0.1419],
+            transport: "London Eye → Buckingham Palace，地铁/步行组合；以外观拍照为主",
+            status: ["todo"]
+          },
+          {
+            time: "12:45-13:40",
+            title: "午餐",
+            place: "白金汉宫 / 大英博物馆途中",
+            coords: [51.511, -0.134],
+            transport: "待补充",
+            status: ["todo"]
+          },
+          {
+            time: "14:00-16:30",
+            title: "大英博物馆",
+            place: "British Museum",
+            coords: [51.5194, -0.127],
+            transport: "已预约14:00入场；白金汉宫/午餐后地铁前往",
+            status: ["done"]
+          },
+          {
+            time: "晚上",
+            title: "晚餐：Shanghai Family Chinese Restaurant",
+            place: "40 New Oxford Street, London WC1A 1EP",
+            coords: [51.5174, -0.1266],
+            transport: "大英博物馆附近，步行可达；待补晚餐时间",
+            status: ["done", "todo"]
+          }
+        ],
+        open: [
+          "6月9日 Shanghai Family Chinese Restaurant 晚餐时间",
+          "酒店到 London Eye Pier 的具体地铁路线"
+        ]
+      },
+      {
+        id: "jun10",
+        label: "6.10 Keele",
+        title: "6月10日 周三 · 伦敦前往 Keele 开会并住宿",
+        color: "#217a48",
+        center: [52.999, -2.273],
+        zoom: 10,
+        stops: [
+          {
+            time: "09:33",
+            title: "火车前往 Keele",
+            place: "Keele University",
+            coords: [53.003, -2.272],
+            transport: "火车票已定：09:33出发，Any Off-Peak；该线路约每20分钟一趟。待补出发站、到达站和接驳车",
+            status: ["done", "todo"]
+          },
+          {
+            time: "中午",
+            title: "午餐在 Keele",
+            place: "Keele University",
+            coords: [53.003, -2.272],
+            transport: "已预约",
+            status: ["done"]
+          },
+          {
+            time: "下午",
+            title: "Keele 开会",
+            place: "Keele University",
+            coords: [53.003, -2.272],
+            transport: "已定",
+            status: ["done"]
+          },
+          {
+            time: "晚上",
+            title: "住宿",
+            place: "Courtyard by Marriott Keele Staffordshire",
+            coords: [53.002, -2.275],
+            transport: "已定：两间房",
+            status: ["done"]
+          }
+        ],
+        open: [
+          "6月10日火车出发站、到达站和接驳车",
+          "Keele 晚餐",
+          "次日清晨去火车站的出租车预约"
+        ]
+      },
+      {
+        id: "jun11",
+        label: "6.11 爱丁堡",
+        title: "6月11日 周四 · Keele去爱丁堡、Apex寄存行李、城堡",
+        color: "#217a48",
+        center: [55.948, -3.195],
+        zoom: 13,
+        stops: [
+          {
+            time: "05:20-05:40",
+            title: "从 Keele 酒店去火车站",
+            place: "待确认车站",
+            coords: [53.008, -2.181],
+            transport: "待补：06:14火车的起始车站和预约出租车",
+            status: ["todo", "risk"]
+          },
+          {
+            time: "06:14-10:19",
+            title: "火车去爱丁堡",
+            place: "Edinburgh Waverley",
+            coords: [55.952, -3.189],
+            transport: "火车票已买：06:14-10:19",
+            status: ["done"]
+          },
+          {
+            time: "10:19-10:40",
+            title: "去酒店寄存行李",
+            place: "Apex Grassmarket Hotel",
+            coords: [55.9475, -3.1966],
+            transport: "Waverley → Apex，建议打车约10分钟",
+            status: ["todo"]
+          },
+          {
+            time: "10:40-11:00",
+            title: "寄存行李",
+            place: "Apex Grassmarket Hotel",
+            coords: [55.9475, -3.1966],
+            transport: "10:30-11:00改为寄存行李；Apex 常规15:00后入住，11:00前退房",
+            status: ["done"]
+          },
+          {
+            time: "11:00-13:00",
+            title: "旧城逛逛+午餐",
+            place: "Grassmarket / Old Town",
+            coords: [55.947, -3.196],
+            transport: "可逛 Victoria Street / Grassmarket，顺路找地方吃饭",
+            status: ["todo"]
+          },
+          {
+            time: "13:00-15:00",
+            title: "爱丁堡城堡",
+            place: "Edinburgh Castle",
+            coords: [55.9486, -3.1999],
+            transport: "门票已买；计划13:00进入城堡",
+            status: ["done"]
+          },
+          {
+            time: "15:00后",
+            title: "回酒店入住",
+            place: "Apex Grassmarket Hotel",
+            coords: [55.9475, -3.1966],
+            transport: "15:00后可办理入住",
+            status: ["done"]
+          },
+          {
+            time: "下午/次日上午",
+            title: "何里路德宫",
+            place: "Palace of Holyroodhouse",
+            coords: [55.9527, -3.1727],
+            transport: "门票已买；更建议安排在6月12日10:00-12:00",
+            status: ["done"],
+            notes: "从 Apex 步行约25-30分钟，也可打车/公交。"
+          },
+          {
+            time: "晚上",
+            title: "晚餐",
+            place: "Edinburgh Old Town",
+            coords: [55.948, -3.191],
+            transport: "待补：餐厅",
+            status: ["todo"]
+          }
+        ],
+        open: [
+          "06:14火车起始车站",
+          "Keele酒店到火车站的预约出租车",
+          "爱丁堡午餐和晚餐餐厅"
+        ]
+      },
+      {
+        id: "jun12",
+        label: "6.12 回伦敦",
+        title: "6月12日 周五 · 爱丁堡飞 Gatwick、晚上皇庭酒店吃饭",
+        color: "#2166d1",
+        center: [52.8, -0.8],
+        zoom: 6,
+        stops: [
+          {
+            time: "07:00-09:15",
+            title: "酒店自助早餐",
+            place: "Apex Grassmarket Hotel 附近",
+            coords: [55.9475, -3.1966],
+            transport: "Apex 早餐时间：周一至周五 07:00-10:30；6月12日为周五",
+            status: ["done"]
+          },
+          {
+            time: "09:30-09:45",
+            title: "退房，可寄存行李",
+            place: "Apex Grassmarket Hotel",
+            coords: [55.9475, -3.1966],
+            transport: "Apex 11:00前退房；建议去何里路德宫前先退房并寄存行李",
+            status: ["done"]
+          },
+          {
+            time: "10:00-12:00",
+            title: "何里路德宫",
+            place: "Palace of Holyroodhouse",
+            coords: [55.9527, -3.1727],
+            transport: "Apex → Palace of Holyroodhouse，步行约25-30分钟或打车；10:00-12:00已定",
+            status: ["done", "risk"],
+            notes: "15:45飞机，建议12:00结束，回酒店取行李后去机场。"
+          },
+          {
+            time: "12:45-13:15",
+            title: "去 Edinburgh Airport",
+            place: "Edinburgh Airport",
+            coords: [55.9500, -3.3725],
+            transport: "建议打车；有托运行李别晚于13:00出发",
+            status: ["todo", "risk"]
+          },
+          {
+            time: "15:45-17:25",
+            title: "飞回伦敦",
+            place: "Gatwick Airport",
+            coords: [51.1537, -0.1821],
+            transport: "easyJet U2814，EDI → LGW Gatwick N；机票已买，2位含23kg托运，2位无托运",
+            status: ["done"]
+          },
+          {
+            time: "17:25-19:30",
+            title: "Gatwick 到伦敦",
+            place: "London",
+            coords: [51.5074, -0.1278],
+            transport: "预计19:00左右到伦敦；待补火车/打车和具体下车点",
+            status: ["todo", "risk"]
+          },
+          {
+            time: "晚上",
+            title: "皇庭酒店吃饭",
+            place: "Royal hotel club, 43-45 Baker St",
+            coords: [51.5193, -0.1567],
+            transport: "Gatwick → London → 43-45 Baker St；待补晚餐时间",
+            status: ["done", "todo"]
+          }
+        ],
+        open: [
+          "Apex 到 Edinburgh Airport 的交通方式",
+          "Gatwick 到伦敦市区/皇庭酒店的交通方式",
+          "皇庭酒店晚餐时间",
+          "6月12日伦敦住宿"
+        ]
+      },
+      {
+        id: "jun13",
+        label: "6.13 比斯特+Gatwick",
+        title: "6月13日 周六 · 比斯特购物村、晚上 Gatwick 21:30回程",
+        color: "#0f8b8d",
+        center: [51.75, -0.65],
+        zoom: 8,
+        stops: [
+          {
+            time: "08:30",
+            title: "伦敦酒店出发",
+            place: "London",
+            coords: [51.5074, -0.1278],
+            transport: "待补：酒店地址、去 Marylebone 或包车上车点",
+            status: ["todo"]
+          },
+          {
+            time: "09:00-10:00",
+            title: "前往比斯特购物村",
+            place: "Bicester Village",
+            coords: [51.8916, -1.1568],
+            transport: "可选火车：London Marylebone → Bicester Village；也可订专车/包车",
+            status: ["todo", "risk"],
+            notes: "如果当天还要去 Gatwick 赶21:30航班，购物日更建议用专车，尤其有行李和购物袋。"
+          },
+          {
+            time: "10:00-15:30",
+            title: "购物",
+            place: "Bicester Village",
+            coords: [51.8916, -1.1568],
+            transport: "可考虑购物袋/行李寄存服务",
+            status: ["done"]
+          },
+          {
+            time: "12:30-13:30",
+            title: "午餐",
+            place: "Bicester Village",
+            coords: [51.8916, -1.1568],
+            transport: "待补：餐厅",
+            status: ["todo"]
+          },
+          {
+            time: "16:00-18:30",
+            title: "去 Gatwick Airport",
+            place: "Gatwick Airport",
+            coords: [51.1537, -0.1821],
+            transport: "建议专车/包车；公共交通拿购物袋较累",
+            status: ["todo", "risk"]
+          },
+          {
+            time: "18:30-19:00",
+            title: "抵达 Gatwick",
+            place: "Gatwick Airport",
+            coords: [51.1537, -0.1821],
+            transport: "预留托运和安检时间；英国本土购物通常不能在机场办理VAT退税",
+            status: ["risk"]
+          },
+          {
+            time: "21:30",
+            title: "回程",
+            place: "Gatwick Airport",
+            coords: [51.1537, -0.1821],
+            transport: "待补：航班号、航站楼",
+            status: ["todo"]
+          }
+        ],
+        open: [
+          "6月13日伦敦酒店地址",
+          "伦敦到比斯特使用火车还是专车/包车",
+          "比斯特午餐",
+          "比斯特到 Gatwick 的专车/包车安排",
+          "21:30回程航班号和航站楼",
+          "确认购买商品是否为店铺提供的海外邮寄免税/退税流程"
+        ]
+      }
+    ];
+
+    const storageKey = "uk-june-itinerary-v2";
+    let days = loadDays();
+    let activeDayId = days[0]?.id || "jun7";
+    let editMode = false;
+    const allBounds = [];
+    let map;
+    let activeLayer = L.layerGroup();
+    let routeLine = null;
+
+    function clone(value) {
+      return JSON.parse(JSON.stringify(value));
+    }
+
+    function loadDays() {
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (saved) return JSON.parse(saved);
+      } catch (error) {
+        console.warn("Cannot load saved itinerary", error);
+      }
+      return clone(seedDays);
+    }
+
+    function saveDays() {
+      localStorage.setItem(storageKey, JSON.stringify(days));
+    }
+
+    function escapeHtml(value = "") {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function statusFromValue(value) {
+      return value.split(",").map(item => item.trim()).filter(Boolean);
+    }
+
+    function statusLabel(status) {
+      const labels = {
+        todo: "待补充",
+        risk: "注意",
+        done: "已定"
+      };
+      return status.map(s => `<span class="tag ${s}">${labels[s]}</span>`).join("");
+    }
+
+    function markerColor(stop) {
+      if (stop.status.includes("todo")) return "#b76e00";
+      if (stop.place.includes("Keele") || stop.place.includes("Edinburgh") || stop.place.includes("Apex")) return "#217a48";
+      if (stop.title.includes("购物") || stop.title.includes("城堡") || stop.title.includes("伦敦眼") || stop.title.includes("游轮")) return "#0f8b8d";
+      return "#2166d1";
+    }
+
+    function makeIcon(color, index) {
+      return L.divIcon({
+        className: "",
+        html: `<div style="width:28px;height:28px;border-radius:50%;background:${color};color:white;border:2px solid white;box-shadow:0 5px 12px rgba(0,0,0,.25);display:grid;place-items:center;font-weight:800;font-size:12px;">${index}</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+        popupAnchor: [0, -14]
+      });
+    }
+
+    function renderTabs() {
+      const tabs = document.getElementById("dayTabs");
+      tabs.innerHTML = days.map((day, index) => `<button data-day="${day.id}" class="${day.id === activeDayId || (!activeDayId && index === 0) ? "active" : ""}">${day.label}</button>`).join("");
+      tabs.addEventListener("click", event => {
+        const button = event.target.closest("button[data-day]");
+        if (!button) return;
+        document.querySelectorAll(".day-tabs button").forEach(btn => btn.classList.remove("active"));
+        button.classList.add("active");
+        activeDayId = button.dataset.day;
+        renderDay(button.dataset.day);
+      });
+    }
+
+    function renderDay(dayId) {
+      const day = days.find(item => item.id === dayId);
+      activeDayId = day.id;
+      document.getElementById("dayTitle").textContent = day.title;
+      document.getElementById("metricStops").textContent = day.stops.length;
+      document.getElementById("metricTodos").textContent = day.stops.filter(stop => stop.status.includes("todo")).length;
+      document.getElementById("metricRisks").textContent = day.stops.filter(stop => stop.status.includes("risk")).length;
+
+      document.getElementById("timeline").innerHTML = day.stops.map((stop, index) => editMode ? `
+        <article class="item editing" data-index="${index}">
+          <div class="edit-grid">
+            <label>时间
+              <input data-field="time" value="${escapeHtml(stop.time)}" />
+            </label>
+            <label>状态
+              <select data-field="status">
+                <option value="todo" ${stop.status.join(",") === "todo" ? "selected" : ""}>待补充</option>
+                <option value="done" ${stop.status.join(",") === "done" ? "selected" : ""}>已定</option>
+                <option value="risk" ${stop.status.join(",") === "risk" ? "selected" : ""}>注意</option>
+                <option value="done,todo" ${stop.status.join(",") === "done,todo" ? "selected" : ""}>已定+待补充</option>
+                <option value="todo,risk" ${stop.status.join(",") === "todo,risk" ? "selected" : ""}>待补充+注意</option>
+                <option value="done,risk" ${stop.status.join(",") === "done,risk" ? "selected" : ""}>已定+注意</option>
+              </select>
+            </label>
+            <label class="wide">标题
+              <input data-field="title" value="${escapeHtml(stop.title)}" />
+            </label>
+            <label class="wide">地点
+              <input data-field="place" value="${escapeHtml(stop.place)}" />
+            </label>
+            <label>纬度
+              <input data-field="lat" value="${escapeHtml(stop.coords?.[0] ?? day.center[0])}" />
+            </label>
+            <label>经度
+              <input data-field="lng" value="${escapeHtml(stop.coords?.[1] ?? day.center[1])}" />
+            </label>
+            <label class="wide">交通/说明
+              <textarea data-field="transport">${escapeHtml(stop.transport || "")}</textarea>
+            </label>
+            <label class="wide">备注
+              <textarea data-field="notes">${escapeHtml(stop.notes || "")}</textarea>
+            </label>
+          </div>
+          <div class="item-actions">
+            <button type="button" data-action="delete" class="delete">删除模块</button>
+          </div>
+        </article>
+      ` : `
+        <article class="item" data-index="${index}">
+          <div class="time">${escapeHtml(stop.time)}</div>
+          <div>
+            <h3>${escapeHtml(stop.title)}</h3>
+            <p><strong>${escapeHtml(stop.place)}</strong></p>
+            <p>${escapeHtml(stop.transport || "")}</p>
+            ${stop.notes ? `<p>${escapeHtml(stop.notes)}</p>` : ""}
+            <div class="tag-row">${statusLabel(stop.status)}</div>
+          </div>
+        </article>
+      `).join("");
+
+      document.getElementById("openItems").innerHTML = day.open.map(item => `<li>${item}</li>`).join("");
+      drawMap(day);
+    }
+
+    function drawMap(day) {
+      activeLayer.clearLayers();
+      if (routeLine) {
+        map.removeLayer(routeLine);
+      }
+
+      const points = [];
+      day.stops.forEach((stop, index) => {
+        if (!Array.isArray(stop.coords)) stop.coords = day.center;
+        points.push(stop.coords);
+        const marker = L.marker(stop.coords, {
+          icon: makeIcon(markerColor(stop), index + 1)
+        }).bindPopup(`
+          <div class="popup-title">${stop.time} · ${stop.title}</div>
+          <div>${stop.place}</div>
+          <div class="popup-meta">${stop.transport || ""}</div>
+        `);
+        marker.addTo(activeLayer);
+      });
+
+      routeLine = L.polyline(points, {
+        color: day.color,
+        weight: 4,
+        opacity: 0.75,
+        dashArray: day.id === "jun13" ? "8 8" : null
+      }).addTo(map);
+      activeLayer.addTo(map);
+
+      if (points.length > 1) {
+        map.fitBounds(L.latLngBounds(points), { padding: [36, 36] });
+      } else if (points.length === 1) {
+        map.setView(points[0], day.zoom);
+      } else {
+        map.setView(day.center, day.zoom);
+      }
+    }
+
+    function updateStopFromField(target) {
+      const item = target.closest(".item[data-index]");
+      if (!item) return;
+      const day = days.find(entry => entry.id === activeDayId);
+      const stop = day.stops[Number(item.dataset.index)];
+      const field = target.dataset.field;
+      if (field === "status") {
+        stop.status = statusFromValue(target.value);
+      } else if (field === "lat" || field === "lng") {
+        const lat = field === "lat" ? Number(target.value) : Number(stop.coords?.[0] ?? day.center[0]);
+        const lng = field === "lng" ? Number(target.value) : Number(stop.coords?.[1] ?? day.center[1]);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) stop.coords = [lat, lng];
+      } else {
+        stop[field] = target.value;
+      }
+      saveDays();
+      drawMap(day);
+      document.getElementById("metricTodos").textContent = day.stops.filter(entry => entry.status.includes("todo")).length;
+      document.getElementById("metricRisks").textContent = day.stops.filter(entry => entry.status.includes("risk")).length;
+    }
+
+    function setupEditing() {
+      document.getElementById("editToggle").addEventListener("click", () => {
+        editMode = !editMode;
+        document.getElementById("editToggle").textContent = editMode ? "完成编辑" : "开启编辑";
+        renderDay(activeDayId);
+      });
+
+      document.getElementById("addStop").addEventListener("click", () => {
+        const day = days.find(entry => entry.id === activeDayId);
+        day.stops.push({
+          time: "待定",
+          title: "新增模块",
+          place: "待定地点",
+          coords: day.center,
+          transport: "待补",
+          status: ["todo"],
+          notes: ""
+        });
+        saveDays();
+        editMode = true;
+        document.getElementById("editToggle").textContent = "完成编辑";
+        renderDay(activeDayId);
+      });
+
+      document.getElementById("timeline").addEventListener("input", event => {
+        if (event.target.matches("[data-field]")) updateStopFromField(event.target);
+      });
+
+      document.getElementById("timeline").addEventListener("change", event => {
+        if (event.target.matches("[data-field]")) updateStopFromField(event.target);
+      });
+
+      document.getElementById("timeline").addEventListener("click", event => {
+        const button = event.target.closest("button[data-action='delete']");
+        if (!button) return;
+        const item = button.closest(".item[data-index]");
+        const day = days.find(entry => entry.id === activeDayId);
+        day.stops.splice(Number(item.dataset.index), 1);
+        saveDays();
+        renderDay(activeDayId);
+      });
+
+      document.getElementById("resetData").addEventListener("click", () => {
+        if (!confirm("确定恢复初始行程吗？你在页面里编辑过的内容会被清空。")) return;
+        localStorage.removeItem(storageKey);
+        days = clone(seedDays);
+        activeDayId = days[0].id;
+        editMode = false;
+        document.getElementById("editToggle").textContent = "开启编辑";
+        renderTabs();
+        renderDay(activeDayId);
+      });
+
+      document.getElementById("exportJson").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(days, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "uk-june-itinerary-backup.json";
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+    }
+
+    function init() {
+      map = L.map("map", {
+        zoomControl: true,
+        scrollWheelZoom: true
+      }).setView([52.0, -1.0], 6);
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(map);
+
+      days.forEach(day => day.stops.forEach(stop => allBounds.push(stop.coords)));
+      renderTabs();
+      setupEditing();
+      renderDay(activeDayId);
+    }
+
+    init();
+  </script>
+</body>
+</html>
